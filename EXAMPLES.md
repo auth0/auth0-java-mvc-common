@@ -7,6 +7,7 @@
 - [Custom Token Exchange (CTE)](#custom-token-exchange-cte)
 - [Client-Initiated Backchannel Authentication (CIBA)](#client-initiated-backchannel-authentication-ciba)
 - [Allowing clock skew for token validation](#allow-a-clock-skew-for-token-validation)
+- [PKCE](#pkce)
 - [Changing the OAuth response_type](#changing-the-oauth-response_type)
 - [HTTP logging](#http-logging)
 - [IPSIE session_expiry (upstream IdP session ceiling)](#ipsie-session_expiry-upstream-idp-session-ceiling)
@@ -422,6 +423,39 @@ AuthenticationController authController = AuthenticationController.newBuilder("Y
     .withClockSkew(60 * 2) // 2 minutes
     .build();
 ```
+
+## PKCE
+
+[PKCE](https://www.rfc-editor.org/rfc/rfc7636) (`S256`) is enabled by default for login, because the default `response_type` is `code`. It applies to every login whose `response_type` contains `code` (`code`, `code id_token`), for both `build()` and `fromPushedAuthorizationRequest()`, and it can't be turned off. It isn't used for implicit logins (`id_token`, `id_token token`), or for flows that don't go through `/authorize` (refresh token, Custom Token Exchange, Token Vault, CIBA). No configuration is needed:
+
+- `buildAuthorizeUrl(...)` adds `code_challenge` and `code_challenge_method=S256` to the authorize request, and stores the matching verifier in the `com.auth0.code_verifier.{state}` cookie.
+- `handle(...)` reads that cookie for the callback's `state` and sends it as `code_verifier` on the code exchange, together with your client secret.
+
+If the verifier cookie is missing, `handle(...)` throws an `InvalidRequestException` with the code `a0.missing_code_verifier` and does not call the token endpoint:
+
+```java
+try {
+    Tokens tokens = authController.handle(request, response);
+} catch (IdentityVerificationException e) {
+    if ("a0.missing_code_verifier".equals(e.getCode())) {
+        // The PKCE cookie didn't reach the callback: start a new login
+        response.sendRedirect("/login");
+        return;
+    }
+    // handle other errors
+}
+```
+
+| Cause | Result |
+|-------|--------|
+| The cookie expired (10 minutes) or was dropped before reaching the callback | `a0.missing_code_verifier` |
+| The callback was opened in a different browser from the one that started the login | `a0.missing_code_verifier` |
+| The login started before the upgrade and completed after it | `a0.missing_code_verifier` (once) |
+| During a rolling deploy, the login started on an upgraded instance and completed on an old one | `a0.api_error` at the code exchange (once) |
+
+In every case the user only needs to log in again.
+
+> **Note:** The callback must be processed with `handle(...)`. If your application exchanges the code itself, that exchange will be rejected, because it doesn't send the `code_verifier`. `code_challenge` and `code_challenge_method` are set by the SDK, so passing either one to `withParameter(...)` throws an `IllegalArgumentException`.
 
 ## Changing the OAuth response_type
 

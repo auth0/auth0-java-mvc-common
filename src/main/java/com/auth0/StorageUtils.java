@@ -10,6 +10,7 @@ class StorageUtils {
 
     static final String STATE_KEY = "com.auth0.state";
     static final String NONCE_KEY = "com.auth0.nonce";
+    static final String CODE_VERIFIER_KEY = "com.auth0.code_verifier";
     static final String ORIGIN_DOMAIN_KEY = "com.auth0.origin_domain";
 
     /**
@@ -31,6 +32,16 @@ class StorageUtils {
      */
     static String transactionNonceKey(String state) {
         return NONCE_KEY + "." + state;
+    }
+
+    /**
+     * Constructs a transaction-keyed PKCE code verifier cookie name.
+     *
+     * @param state the state value for this transaction
+     * @return the cookie name in the form "com.auth0.code_verifier.{state}"
+     */
+    static String transactionCodeVerifierKey(String state) {
+        return CODE_VERIFIER_KEY + "." + state;
     }
 
     /**

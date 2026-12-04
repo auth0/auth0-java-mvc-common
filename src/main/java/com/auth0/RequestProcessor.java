@@ -568,6 +568,14 @@ class RequestProcessor {
 
         String nonce = TransientCookieStore.getNonce(request, response, state);
 
+        String codeVerifier = null;
+        if (responseTypeList.contains(KEY_CODE)) {
+            codeVerifier = TransientCookieStore.getCodeVerifier(request, response, state);
+            if (codeVerifier == null) {
+                throw new InvalidRequestException(MISSING_CODE_VERIFIER, "No PKCE code verifier was found for this transaction. Check that cookies are not being removed on the server.");
+            }
+        }
+
         try {
             if (responseTypeList.contains(KEY_ID_TOKEN)) {
                 // Implicit/Hybrid flow: must verify front-channel ID Token first.
@@ -576,7 +584,7 @@ class RequestProcessor {
             if (responseTypeList.contains(KEY_CODE)) {
                 // Code/Hybrid flow
                 String redirectUri = request.getRequestURL().toString();
-                codeExchangeTokens = exchangeCodeForTokens(authorizationCode, redirectUri, originDomain);
+                codeExchangeTokens = exchangeCodeForTokens(authorizationCode, codeVerifier, redirectUri, originDomain);
                 if (!responseTypeList.contains(KEY_ID_TOKEN)) {
                     // If we already verified the front-channel token, don't verify it again.
                     String idTokenFromCodeExchange = codeExchangeTokens.getIdToken();
@@ -743,6 +751,9 @@ class RequestProcessor {
         if (responseTypeList.contains(KEY_ID_TOKEN) && nonce != null) {
             creator.withNonce(nonce);
         }
+        if (responseTypeList.contains(KEY_CODE)) {
+            creator.withCodeVerifier(PkceUtils.generateCodeVerifier());
+        }
         if (requiresFormPostResponseMode(responseTypeList)) {
             creator.withParameter(KEY_RESPONSE_MODE, KEY_FORM_POST);
         }
@@ -808,18 +819,19 @@ class RequestProcessor {
     }
 
     /**
-     * Calls the Auth0 Authentication API to perform a Code Exchange.
+     * Calls the Auth0 Authentication API to perform a Code Exchange with PKCE.
      *
      * @param authorizationCode the code received on the login response.
+     * @param codeVerifier      the PKCE code verifier stored for this transaction.
      * @param redirectUri       the redirect uri used on login request.
      * @return a new instance of {@link Tokens} with the received credentials.
      * @throws Auth0Exception if the request to the Auth0 server failed.
-     * @see AuthAPI#exchangeCode(String, String)
+     * @see AuthAPI#exchangeCodeWithVerifier(String, String, String)
      */
-    private Tokens exchangeCodeForTokens(String authorizationCode, String redirectUri, String originDomain) throws Auth0Exception {
+    private Tokens exchangeCodeForTokens(String authorizationCode, String codeVerifier, String redirectUri, String originDomain) throws Auth0Exception {
         AuthAPI client = createClientForDomain(originDomain);
         TokenHolder holder = client
-                .exchangeCode(authorizationCode, redirectUri)
+                .exchangeCodeWithVerifier(authorizationCode, codeVerifier, redirectUri)
                 .execute()
                 .getBody();
         String originIssuer = constructIssuer(originDomain);
