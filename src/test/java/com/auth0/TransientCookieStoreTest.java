@@ -553,4 +553,86 @@ public class TransientCookieStoreTest {
         String domain = TransientCookieStore.getSignedOriginDomain(callbackRequest, callbackResponse, TEST_STATE, TEST_SECRET);
         assertThat(domain, is(TEST_DOMAIN));
     }
+
+    @Test
+    public void shouldSetCodeVerifierCookieWithTransactionKey() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", SameSite.LAX, false, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(1));
+        assertThat(headers.get(0), containsString("com.auth0.code_verifier.stateVal=verifierVal"));
+    }
+
+    @Test
+    public void shouldNotSetCodeVerifierCookieIfStateIsNull() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", null, SameSite.LAX, false, false, null);
+
+        assertThat(response.getHeaders("Set-Cookie").size(), is(0));
+    }
+
+    @Test
+    public void shouldNotSetCodeVerifierCookieIfVerifierIsNull() {
+        TransientCookieStore.storeCodeVerifier(response, null, "stateVal", SameSite.LAX, false, false, null);
+
+        assertThat(response.getHeaders("Set-Cookie").size(), is(0));
+    }
+
+    @Test
+    public void shouldSetCodeVerifierSameSiteNoneAndLegacyFallbackCookie() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", SameSite.NONE, true, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), containsString("com.auth0.code_verifier.stateVal=verifierVal"));
+        assertThat(headers.get(0), containsString("SameSite=None"));
+        assertThat(headers.get(1), containsString("_com.auth0.code_verifier.stateVal=verifierVal"));
+    }
+
+    @Test
+    public void shouldGetAndRemoveCodeVerifier() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", "v1"));
+
+        String verifier = TransientCookieStore.getCodeVerifier(request, response, "s1");
+        assertThat(verifier, is("v1"));
+
+        Cookie deleted = response.getCookie("com.auth0.code_verifier.s1");
+        assertThat(deleted, is(notNullValue()));
+        assertThat(deleted.getMaxAge(), is(0));
+    }
+
+    @Test
+    public void shouldGetCodeVerifierFromLegacyFallbackCookie() {
+        request.setCookies(new Cookie("_com.auth0.code_verifier.s1", "v1"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1"), is("v1"));
+    }
+
+    @Test
+    public void shouldKeepVerifiersIsolatedPerState() {
+        request.setCookies(
+                new Cookie("com.auth0.code_verifier.tabA", "vA"),
+                new Cookie("com.auth0.code_verifier.tabB", "vB"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "tabB"), is("vB"));
+        assertThat(response.getCookie("com.auth0.code_verifier.tabA"), is(nullValue()));
+    }
+
+    @Test
+    public void shouldNotFallBackToFixedNameCodeVerifierCookie() {
+        request.setCookies(new Cookie("com.auth0.code_verifier", "v1"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1"), is(nullValue()));
+    }
+
+    @Test
+    public void shouldReturnNullCodeVerifierWhenStateIsNull() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", "v1"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldReturnNullCodeVerifierWhenNoCookie() {
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1"), is(nullValue()));
+    }
 }

@@ -8,6 +8,7 @@ public class InvalidRequestException extends IdentityVerificationException {
     static final String INVALID_STATE_ERROR = "a0.invalid_state";
     static final String MISSING_ID_TOKEN = "a0.missing_id_token";
     static final String MISSING_ACCESS_TOKEN = "a0.missing_access_token";
+    static final String MISSING_CODE_VERIFIER = "a0.missing_code_verifier";
     static final String DEFAULT_DESCRIPTION = "The request contains an error";
 
     InvalidRequestException(String code, String description) {

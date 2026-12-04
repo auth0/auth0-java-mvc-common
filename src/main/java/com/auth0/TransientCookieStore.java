@@ -61,6 +61,26 @@ class TransientCookieStore {
     }
 
     /**
+     * Stores a PKCE code verifier as a transaction-keyed cookie on the response.
+     * The cookie is keyed by the state value, so it can be retrieved during callback
+     * using the state parameter from the URL.
+     *
+     * @param response the response object to set the cookie on
+     * @param codeVerifier the value for the code verifier cookie. If null, no cookie will be set.
+     * @param state the state value for this transaction (used as key in cookie name)
+     * @param sameSite the value for the SameSite attribute on the cookie
+     * @param useLegacySameSiteCookie whether to set a fallback cookie or not
+     * @param isSecureCookie whether to always set the Secure cookie attribute or not
+     * @param cookiePath the path for the cookie
+     */
+    static void storeCodeVerifier(HttpServletResponse response, String codeVerifier, String state, SameSite sameSite, boolean useLegacySameSiteCookie, boolean isSecureCookie, String cookiePath) {
+        if (codeVerifier == null || state == null) {
+            return;
+        }
+        store(response, StorageUtils.transactionCodeVerifierKey(state), codeVerifier, sameSite, useLegacySameSiteCookie, isSecureCookie, cookiePath);
+    }
+
+    /**
      * Gets the value associated with the state cookie for this transaction and removes it.
      * Uses the state parameter from the callback request to look up the correct transaction cookie.
      * Falls back to the legacy fixed-name cookie for backward compatibility during rolling upgrades.
@@ -108,6 +128,22 @@ class TransientCookieStore {
 
         // Fallback: legacy fixed-name cookie (for in-flight transactions during upgrade from v1)
         return getOnce(StorageUtils.NONCE_KEY, request, response);
+    }
+
+    /**
+     * Gets the PKCE code verifier cookie for this transaction and removes it.
+     * Unlike state and nonce, there is no fixed-name legacy fallback: earlier versions never wrote one.
+     *
+     * @param request the request object
+     * @param response the response object
+     * @param state the state value from the callback (used to find the correct code verifier cookie)
+     * @return the value of the code verifier cookie, if it exists
+     */
+    static String getCodeVerifier(HttpServletRequest request, HttpServletResponse response, String state) {
+        if (state == null) {
+            return null;
+        }
+        return getOnce(StorageUtils.transactionCodeVerifierKey(state), request, response);
     }
 
     /**
