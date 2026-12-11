@@ -26,6 +26,9 @@ public class Tokens implements Serializable {
     private final String issuer;
 
     /**
+     * Creates a new instance without domain information.
+     * The {@link #getDomain()} and {@link #getIssuer()} values will be {@code null}.
+     *
      * @param accessToken  access token for Auth0 API
      * @param idToken      identity token with user information
      * @param refreshToken refresh token that can be used to request new tokens without signing in again
