@@ -232,6 +232,9 @@ class TransientCookieStore {
         if (isSameSiteNone && useLegacySameSiteCookie) {
             AuthCookie legacyCookie = new AuthCookie("_" + key, value);
             legacyCookie.setSecure(isSecureCookie);
+            if (cookiePath != null) {
+                legacyCookie.setPath(cookiePath);
+            }
             response.addHeader("Set-Cookie", legacyCookie.buildHeaderString());
         }
 

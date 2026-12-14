@@ -606,6 +606,30 @@ public class TransientCookieStoreTest {
     }
 
     @Test
+    public void shouldSetConfiguredPathOnLegacyFallbackCookie() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET,
+                SameSite.NONE, true, false, "/");
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), startsWith("com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(0), containsString("Path=/"));
+        assertThat(headers.get(1), startsWith("_com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(1), containsString("Path=/"));
+    }
+
+    @Test
+    public void shouldNotSetPathOnLegacyFallbackCookieWhenNoneConfigured() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET,
+                SameSite.NONE, true, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(1), startsWith("_com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(1), not(containsString("Path=")));
+    }
+
+    @Test
     public void shouldSetCodeVerifierCookieWithTransactionKey() {
         TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET, SameSite.LAX, false, false, null);
 
