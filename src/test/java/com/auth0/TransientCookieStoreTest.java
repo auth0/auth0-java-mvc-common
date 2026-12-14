@@ -158,7 +158,7 @@ public class TransientCookieStoreTest {
         request.setCookies(cookie);
         request.setParameter("state", "myState");
 
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is("myState"));
 
         // Should delete the cookie
@@ -174,7 +174,7 @@ public class TransientCookieStoreTest {
         request.setCookies(cookie);
         request.setParameter("state", "legacyState");
 
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is("legacyState"));
     }
 
@@ -185,7 +185,7 @@ public class TransientCookieStoreTest {
         request.setCookies(txCookie, legacyCookie);
         request.setParameter("state", "txState");
 
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is("txState"));
     }
 
@@ -196,7 +196,7 @@ public class TransientCookieStoreTest {
         request.setCookies(cookie1, cookie2);
         request.setParameter("state", "123456");
 
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is("123456"));
 
         Cookie[] cookies = response.getCookies();
@@ -212,14 +212,14 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldReturnNullStateWhenNoCookies() {
         request.setParameter("state", "someState");
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is(nullValue()));
     }
 
     @Test
     public void shouldReturnNullStateWhenNoStateParam() {
         // No state parameter in request → null
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is(nullValue()));
     }
 
@@ -229,7 +229,7 @@ public class TransientCookieStoreTest {
         request.setCookies(cookie1);
         request.setParameter("state", "someState");
 
-        String state = TransientCookieStore.getState(request, response);
+        String state = TransientCookieStore.getState(request, response, null);
         assertThat(state, is(nullValue()));
     }
 
@@ -238,7 +238,7 @@ public class TransientCookieStoreTest {
         Cookie cookie = new Cookie("com.auth0.nonce.myState", "nonceValue");
         request.setCookies(cookie);
 
-        String nonce = TransientCookieStore.getNonce(request, response, "myState");
+        String nonce = TransientCookieStore.getNonce(request, response, "myState", null);
         assertThat(nonce, is("nonceValue"));
 
         Cookie[] cookies = response.getCookies();
@@ -251,7 +251,7 @@ public class TransientCookieStoreTest {
         Cookie cookie = new Cookie("com.auth0.nonce", "legacyNonce");
         request.setCookies(cookie);
 
-        String nonce = TransientCookieStore.getNonce(request, response, "someState");
+        String nonce = TransientCookieStore.getNonce(request, response, "someState", null);
         assertThat(nonce, is("legacyNonce"));
     }
 
@@ -261,7 +261,7 @@ public class TransientCookieStoreTest {
         Cookie cookie2 = new Cookie("_com.auth0.nonce.stateVal", "nonceVal");
         request.setCookies(cookie1, cookie2);
 
-        String nonce = TransientCookieStore.getNonce(request, response, "stateVal");
+        String nonce = TransientCookieStore.getNonce(request, response, "stateVal", null);
         assertThat(nonce, is("nonceVal"));
 
         Cookie[] cookies = response.getCookies();
@@ -275,13 +275,13 @@ public class TransientCookieStoreTest {
 
     @Test
     public void shouldReturnNullNonceWhenNoCookies() {
-        String nonce = TransientCookieStore.getNonce(request, response, "someState");
+        String nonce = TransientCookieStore.getNonce(request, response, "someState", null);
         assertThat(nonce, is(nullValue()));
     }
 
     @Test
     public void shouldReturnNullNonceWhenStateIsNull() {
-        String nonce = TransientCookieStore.getNonce(request, response, null);
+        String nonce = TransientCookieStore.getNonce(request, response, null, null);
         assertThat(nonce, is(nullValue()));
     }
 
@@ -290,7 +290,7 @@ public class TransientCookieStoreTest {
         Cookie cookie1 = new Cookie("someCookie", "123456");
         request.setCookies(cookie1);
 
-        String nonce = TransientCookieStore.getNonce(request, response, "someState");
+        String nonce = TransientCookieStore.getNonce(request, response, "someState", null);
         assertThat(nonce, is(nullValue()));
     }
 
@@ -315,7 +315,7 @@ public class TransientCookieStoreTest {
 
         // Tab A callback
         request.setParameter("state", "stateA");
-        String stateA = TransientCookieStore.getState(request, response);
+        String stateA = TransientCookieStore.getState(request, response, null);
         assertThat(stateA, is("stateA"));
 
         // Tab B callback (new request)
@@ -323,7 +323,7 @@ public class TransientCookieStoreTest {
         MockHttpServletResponse responseB = new MockHttpServletResponse();
         requestB.setCookies(cookieA, cookieB);
         requestB.setParameter("state", "stateB");
-        String stateB = TransientCookieStore.getState(requestB, responseB);
+        String stateB = TransientCookieStore.getState(requestB, responseB, null);
         assertThat(stateB, is("stateB"));
     }
 
@@ -334,7 +334,7 @@ public class TransientCookieStoreTest {
         request.setCookies(cookieA, cookieB);
         request.setParameter("state", "stateA");
 
-        TransientCookieStore.getState(request, response);
+        TransientCookieStore.getState(request, response, null);
 
         // Only stateA's cookie should be deleted
         Cookie[] deletedCookies = response.getCookies();
@@ -353,7 +353,7 @@ public class TransientCookieStoreTest {
         request.setCookies(nonceA, nonceB);
 
         // Retrieve nonce for Tab A — should get nonceA without touching nonceB
-        String resultA = TransientCookieStore.getNonce(request, response, "stateA");
+        String resultA = TransientCookieStore.getNonce(request, response, "stateA", null);
         assertThat(resultA, is("nonceA"));
 
         // Only stateA's nonce cookie should be deleted
@@ -367,7 +367,7 @@ public class TransientCookieStoreTest {
         MockHttpServletResponse responseB = new MockHttpServletResponse();
         requestB.setCookies(nonceA, nonceB);
 
-        String resultB = TransientCookieStore.getNonce(requestB, responseB, "stateB");
+        String resultB = TransientCookieStore.getNonce(requestB, responseB, "stateB", null);
         assertThat(resultB, is("nonceB"));
     }
 
@@ -377,7 +377,7 @@ public class TransientCookieStoreTest {
         Cookie legacyCookie = new Cookie("com.auth0.nonce", "legacyNonce");
         request.setCookies(txCookie, legacyCookie);
 
-        String nonce = TransientCookieStore.getNonce(request, response, "stateA");
+        String nonce = TransientCookieStore.getNonce(request, response, "stateA", null);
         assertThat(nonce, is("txNonce"));
 
         // Transaction-keyed cookie was consumed; legacy cookie should NOT be deleted
@@ -407,8 +407,8 @@ public class TransientCookieStoreTest {
         );
         requestA.setParameter("state", "stateA");
 
-        String stateA = TransientCookieStore.getState(requestA, responseA);
-        String nonceA = TransientCookieStore.getNonce(requestA, responseA, "stateA");
+        String stateA = TransientCookieStore.getState(requestA, responseA, null);
+        String nonceA = TransientCookieStore.getNonce(requestA, responseA, "stateA", null);
         assertThat(stateA, is("stateA"));
         assertThat(nonceA, is("nonceA"));
 
@@ -423,8 +423,8 @@ public class TransientCookieStoreTest {
         );
         requestB.setParameter("state", "stateB");
 
-        String stateB = TransientCookieStore.getState(requestB, responseB);
-        String nonceB = TransientCookieStore.getNonce(requestB, responseB, "stateB");
+        String stateB = TransientCookieStore.getState(requestB, responseB, null);
+        String nonceB = TransientCookieStore.getNonce(requestB, responseB, "stateB", null);
         assertThat(stateB, is("stateB"));
         assertThat(nonceB, is("nonceB"));
 
@@ -449,7 +449,7 @@ public class TransientCookieStoreTest {
         List<String> headers = response.getHeaders("Set-Cookie");
         assertThat(headers.size(), is(1));
         String header = headers.get(0);
-        assertThat(header, containsString("com.auth0.origin_domain="));
+        assertThat(header, containsString("com.auth0.origin_domain." + TEST_STATE + "="));
         assertThat(header, containsString("SameSite=Lax"));
         assertThat(header, containsString("HttpOnly"));
     }
@@ -468,63 +468,63 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldRetrieveAndVerifySignedOriginDomain() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(TEST_DOMAIN));
     }
 
     @Test
     public void shouldReturnNullForTamperedOriginDomain() {
-        Cookie cookie = new Cookie("com.auth0.origin_domain",
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE,
                 "evil.auth0.com|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
         request.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(nullValue()));
     }
 
     @Test
     public void shouldReturnNullForMissingOriginDomainCookie() {
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(nullValue()));
     }
 
     @Test
     public void shouldReturnNullForWrongSecret() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, "wrong-secret");
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, "wrong-secret", null);
         assertThat(domain, is(nullValue()));
     }
 
     @Test
     public void shouldReturnNullForWrongState() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain.different-state", signedValue);
         request.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, "different-state", TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, "different-state", TEST_SECRET, null);
         assertThat(domain, is(nullValue()));
     }
 
     @Test
     public void shouldDeleteOriginDomainCookieAfterReading() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(TEST_DOMAIN));
 
         Cookie[] responseCookies = response.getCookies();
         assertThat(responseCookies, is(notNullValue()));
         boolean foundDeleted = false;
         for (Cookie c : responseCookies) {
-            if (c.getName().equals("com.auth0.origin_domain")) {
+            if (c.getName().equals("com.auth0.origin_domain." + TEST_STATE)) {
                 assertThat(c.getMaxAge(), is(0));
                 assertThat(c.getValue(), is(""));
                 foundDeleted = true;
@@ -544,13 +544,235 @@ public class TransientCookieStoreTest {
         String header = headers.get(0);
         String cookieValue = header.split(";")[0].split("=", 2)[1];
 
-        Cookie cookie = new Cookie("com.auth0.origin_domain", cookieValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, cookieValue);
 
         MockHttpServletRequest callbackRequest = new MockHttpServletRequest();
         MockHttpServletResponse callbackResponse = new MockHttpServletResponse();
         callbackRequest.setCookies(cookie);
 
-        String domain = TransientCookieStore.getSignedOriginDomain(callbackRequest, callbackResponse, TEST_STATE, TEST_SECRET);
+        String domain = TransientCookieStore.getSignedOriginDomain(callbackRequest, callbackResponse, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(TEST_DOMAIN));
+    }
+
+    @Test
+    public void shouldKeepOriginDomainOfConcurrentTransactionsSeparate() {
+        TransientCookieStore.storeSignedOriginDomain(response, "tenant-a.auth0.com", "stateA",
+                SameSite.LAX, null, false, TEST_SECRET);
+        TransientCookieStore.storeSignedOriginDomain(response, "tenant-b.auth0.com", "stateB",
+                SameSite.LAX, null, false, TEST_SECRET);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), startsWith("com.auth0.origin_domain.stateA="));
+        assertThat(headers.get(1), startsWith("com.auth0.origin_domain.stateB="));
+
+        request.setCookies(
+                new Cookie("com.auth0.origin_domain.stateA", SignedCookieUtils.sign("tenant-a.auth0.com", "stateA", TEST_SECRET)),
+                new Cookie("com.auth0.origin_domain.stateB", SignedCookieUtils.sign("tenant-b.auth0.com", "stateB", TEST_SECRET)));
+
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, "stateA", TEST_SECRET, null), is("tenant-a.auth0.com"));
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, "stateB", TEST_SECRET, null), is("tenant-b.auth0.com"));
+    }
+
+    @Test
+    public void shouldNotTouchOriginDomainOfAnotherTransaction() {
+        request.setCookies(new Cookie("com.auth0.origin_domain." + TEST_STATE,
+                SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET)));
+
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, "forged-state", TEST_SECRET, null);
+
+        assertThat(domain, is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
+    }
+
+    @Test
+    public void shouldNotFallBackToFixedNameOriginDomainCookie() {
+        Cookie legacy = new Cookie("com.auth0.origin_domain", SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET));
+        request.setCookies(legacy);
+
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
+
+        assertThat(domain, is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
+    }
+
+    @Test
+    public void shouldReturnNullOriginDomainForNullState() {
+        request.setCookies(new Cookie("com.auth0.origin_domain." + TEST_STATE,
+                SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET)));
+
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, null, TEST_SECRET, null), is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
+    }
+
+    @Test
+    public void shouldSetConfiguredPathOnLegacyFallbackCookie() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET,
+                SameSite.NONE, true, false, "/");
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), startsWith("com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(0), containsString("Path=/"));
+        assertThat(headers.get(1), startsWith("_com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(1), containsString("Path=/"));
+    }
+
+    @Test
+    public void shouldNotSetPathOnLegacyFallbackCookieWhenNoneConfigured() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET,
+                SameSite.NONE, true, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(1), startsWith("_com.auth0.code_verifier.stateVal="));
+        assertThat(headers.get(1), not(containsString("Path=")));
+    }
+
+    @Test
+    public void shouldSetCodeVerifierCookieWithTransactionKey() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET, SameSite.LAX, false, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(1));
+        assertThat(headers.get(0), containsString("com.auth0.code_verifier.stateVal=verifierVal"));
+    }
+
+    @Test
+    public void shouldNotSetCodeVerifierCookieIfStateIsNull() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", null, TEST_SECRET, SameSite.LAX, false, false, null);
+
+        assertThat(response.getHeaders("Set-Cookie").size(), is(0));
+    }
+
+    @Test
+    public void shouldNotSetCodeVerifierCookieIfVerifierIsNull() {
+        TransientCookieStore.storeCodeVerifier(response, null, "stateVal", TEST_SECRET, SameSite.LAX, false, false, null);
+
+        assertThat(response.getHeaders("Set-Cookie").size(), is(0));
+    }
+
+    @Test
+    public void shouldSetCodeVerifierSameSiteNoneAndLegacyFallbackCookie() {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET, SameSite.NONE, true, false, null);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), containsString("com.auth0.code_verifier.stateVal=verifierVal"));
+        assertThat(headers.get(0), containsString("SameSite=None"));
+        assertThat(headers.get(1), containsString("_com.auth0.code_verifier.stateVal=verifierVal"));
+    }
+
+    @Test
+    public void shouldGetAndRemoveCodeVerifier() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", signedVerifier("v1", "s1")));
+
+        String verifier = TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null);
+        assertThat(verifier, is("v1"));
+
+        Cookie deleted = response.getCookie("com.auth0.code_verifier.s1");
+        assertThat(deleted, is(notNullValue()));
+        assertThat(deleted.getMaxAge(), is(0));
+    }
+
+    @Test
+    public void shouldGetCodeVerifierFromLegacyFallbackCookie() {
+        request.setCookies(new Cookie("_com.auth0.code_verifier.s1", signedVerifier("v1", "s1")));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is("v1"));
+    }
+
+    @Test
+    public void shouldKeepVerifiersIsolatedPerState() {
+        request.setCookies(
+                new Cookie("com.auth0.code_verifier.tabA", signedVerifier("vA", "tabA")),
+                new Cookie("com.auth0.code_verifier.tabB", signedVerifier("vB", "tabB")));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "tabB", TEST_SECRET, null), is("vB"));
+        assertThat(response.getCookie("com.auth0.code_verifier.tabA"), is(nullValue()));
+    }
+
+    @Test
+    public void shouldNotFallBackToFixedNameCodeVerifierCookie() {
+        request.setCookies(new Cookie("com.auth0.code_verifier", "v1"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldReturnNullCodeVerifierWhenStateIsNull() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", signedVerifier("v1", "s1")));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, null, TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldReturnNullCodeVerifierWhenNoCookie() {
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldStoreCodeVerifierSignedAndBoundToState() throws Exception {
+        TransientCookieStore.storeCodeVerifier(response, "verifierVal", "stateVal", TEST_SECRET, SameSite.LAX, false, false, null);
+
+        String expected = URLEncoder.encode(SignedCookieUtils.sign("verifierVal", "stateVal", TEST_SECRET), "UTF-8");
+        assertThat(response.getHeaders("Set-Cookie").get(0), containsString("com.auth0.code_verifier.stateVal=" + expected + ";"));
+    }
+
+    @Test
+    public void shouldRejectUnsignedCodeVerifier() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", "v1"));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+        assertThat(response.getCookie("com.auth0.code_verifier.s1").getMaxAge(), is(0));
+    }
+
+    @Test
+    public void shouldRejectTamperedCodeVerifier() {
+        String tampered = signedVerifier("v1", "s1").replaceFirst("^v1", "attacker");
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", tampered));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldRejectCodeVerifierSignedForAnotherState() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", signedVerifier("v1", "s2")));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldRejectCodeVerifierSignedWithAnotherSecret() {
+        request.setCookies(new Cookie("com.auth0.code_verifier.s1", SignedCookieUtils.sign("v1", "s1", "otherSecret")));
+
+        assertThat(TransientCookieStore.getCodeVerifier(request, response, "s1", TEST_SECRET, null), is(nullValue()));
+    }
+
+    @Test
+    public void shouldDeleteCookiesWithConfiguredPath() {
+        request.setParameter("state", "s1");
+        request.setCookies(
+                new Cookie("com.auth0.state.s1", "s1"),
+                new Cookie("_com.auth0.state.s1", "s1"));
+
+        TransientCookieStore.getState(request, response, "/");
+
+        assertThat(response.getCookie("com.auth0.state.s1").getPath(), is("/"));
+        assertThat(response.getCookie("_com.auth0.state.s1").getPath(), is("/"));
+    }
+
+    @Test
+    public void shouldDeleteCookiesWithoutPathWhenNoneConfigured() {
+        request.setParameter("state", "s1");
+        request.setCookies(new Cookie("com.auth0.state.s1", "s1"));
+
+        TransientCookieStore.getState(request, response, null);
+
+        assertThat(response.getCookie("com.auth0.state.s1").getPath(), is(nullValue()));
+    }
+
+    private static String signedVerifier(String verifier, String state) {
+        return SignedCookieUtils.sign(verifier, state, TEST_SECRET);
     }
 }

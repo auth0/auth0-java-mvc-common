@@ -61,28 +61,52 @@ class TransientCookieStore {
     }
 
     /**
+     * Stores a PKCE code verifier as an HMAC-signed, transaction-keyed cookie on the response.
+     * The cookie is keyed by the state value, so it can be retrieved during callback
+     * using the state parameter from the URL. The HMAC is computed over both the verifier and
+     * the state, so the value cannot be altered or moved to another transaction.
+     *
+     * @param response the response object to set the cookie on
+     * @param codeVerifier the value for the code verifier cookie. If null, no cookie will be set.
+     * @param state the state value for this transaction (used as key in cookie name and as HMAC binding context)
+     * @param secret the client secret used for HMAC signing
+     * @param sameSite the value for the SameSite attribute on the cookie
+     * @param useLegacySameSiteCookie whether to set a fallback cookie or not
+     * @param isSecureCookie whether to always set the Secure cookie attribute or not
+     * @param cookiePath the path for the cookie
+     */
+    static void storeCodeVerifier(HttpServletResponse response, String codeVerifier, String state, String secret, SameSite sameSite, boolean useLegacySameSiteCookie, boolean isSecureCookie, String cookiePath) {
+        if (codeVerifier == null || state == null) {
+            return;
+        }
+        String signedVerifier = SignedCookieUtils.sign(codeVerifier, state, secret);
+        store(response, StorageUtils.transactionCodeVerifierKey(state), signedVerifier, sameSite, useLegacySameSiteCookie, isSecureCookie, cookiePath);
+    }
+
+    /**
      * Gets the value associated with the state cookie for this transaction and removes it.
      * Uses the state parameter from the callback request to look up the correct transaction cookie.
      * Falls back to the legacy fixed-name cookie for backward compatibility during rolling upgrades.
      *
      * @param request the request object
      * @param response the response object
+     * @param cookiePath the path the cookie was stored with, or null if none was configured
      * @return the value of the state cookie, if it exists
      */
-    static String getState(HttpServletRequest request, HttpServletResponse response) {
+    static String getState(HttpServletRequest request, HttpServletResponse response, String cookiePath) {
         String stateParam = request.getParameter("state");
         if (stateParam == null) {
             return null;
         }
 
         // Try transaction-keyed cookie first (new behavior)
-        String value = getOnce(StorageUtils.transactionStateKey(stateParam), request, response);
+        String value = getOnce(StorageUtils.transactionStateKey(stateParam), request, response, cookiePath);
         if (value != null) {
             return value;
         }
 
         // Fallback: legacy fixed-name cookie (for in-flight transactions during upgrade from v1)
-        return getOnce(StorageUtils.STATE_KEY, request, response);
+        return getOnce(StorageUtils.STATE_KEY, request, response, cookiePath);
     }
 
     /**
@@ -93,25 +117,52 @@ class TransientCookieStore {
      * @param request the request object
      * @param response the response object
      * @param state the state value from the callback (used to find the correct nonce cookie)
+     * @param cookiePath the path the cookie was stored with, or null if none was configured
      * @return the value of the nonce cookie, if it exists
      */
-    static String getNonce(HttpServletRequest request, HttpServletResponse response, String state) {
+    static String getNonce(HttpServletRequest request, HttpServletResponse response, String state, String cookiePath) {
         if (state == null) {
             return null;
         }
 
         // Try transaction-keyed cookie first (new behavior)
-        String value = getOnce(StorageUtils.transactionNonceKey(state), request, response);
+        String value = getOnce(StorageUtils.transactionNonceKey(state), request, response, cookiePath);
         if (value != null) {
             return value;
         }
 
         // Fallback: legacy fixed-name cookie (for in-flight transactions during upgrade from v1)
-        return getOnce(StorageUtils.NONCE_KEY, request, response);
+        return getOnce(StorageUtils.NONCE_KEY, request, response, cookiePath);
     }
 
     /**
-     * Stores the origin domain as an HMAC-signed cookie, bound to the state parameter.
+     * Gets the HMAC-signed PKCE code verifier cookie for this transaction, removes it, and verifies
+     * that it was signed for this state.
+     * Unlike state and nonce, there is no fixed-name legacy fallback: earlier versions never wrote one.
+     *
+     * @param request the request object
+     * @param response the response object
+     * @param state the state value from the callback (used to find the cookie and as HMAC binding context)
+     * @param secret the client secret used for HMAC verification
+     * @param cookiePath the path the cookie was stored with, or null if none was configured
+     * @return the verified code verifier, or {@code null} if the cookie is missing, the signature is
+     *         invalid, or it was signed for a different state
+     */
+    static String getCodeVerifier(HttpServletRequest request, HttpServletResponse response, String state, String secret, String cookiePath) {
+        if (state == null) {
+            return null;
+        }
+        String signedValue = getOnce(StorageUtils.transactionCodeVerifierKey(state), request, response, cookiePath);
+        if (signedValue == null) {
+            return null;
+        }
+        return SignedCookieUtils.verifyAndExtract(signedValue, state, secret);
+    }
+
+    /**
+     * Stores the origin domain as an HMAC-signed, transaction-keyed cookie, bound to the state parameter.
+     * The cookie is named after the state, so concurrent logins (for example in several tabs) each keep
+     * their own domain, and a callback can only read or remove the cookie of its own transaction.
      * The HMAC is computed over both the domain and the state, ensuring the cookie
      * cannot be replayed across different transactions.
      *
@@ -126,23 +177,30 @@ class TransientCookieStore {
     static void storeSignedOriginDomain(HttpServletResponse response, String domain, String state,
             SameSite sameSite, String path, boolean isSecure, String secret) {
         String signedDomain = SignedCookieUtils.sign(domain, state, secret);
-        store(response, StorageUtils.ORIGIN_DOMAIN_KEY, signedDomain, sameSite, true, isSecure, path);
+        store(response, StorageUtils.transactionOriginDomainKey(state), signedDomain, sameSite, true, isSecure, path);
     }
 
     /**
-     * Retrieves and verifies the HMAC-signed origin domain cookie, checking that
+     * Retrieves, removes and verifies the HMAC-signed origin domain cookie of this transaction, checking that
      * the HMAC was computed with the given state (transaction binding).
+     * There is no fallback to the earlier fixed-name cookie: reading it would let any callback remove the
+     * domain of another login in progress. When the cookie is missing, the caller falls back to the
+     * configured domain provider.
      *
      * @param request  the request to read the cookie from
      * @param response the response used to delete the cookie after reading
      * @param state    the state parameter from this callback request
      * @param secret   the client secret used for HMAC verification
+     * @param cookiePath the path the cookie was stored with, or null if none was configured
      * @return the verified domain value, or {@code null} if the cookie is missing,
      *         the signature is invalid, or the state doesn't match (replay attempt)
      */
     static String getSignedOriginDomain(HttpServletRequest request, HttpServletResponse response,
-            String state, String secret) {
-        String signedValue = getOnce(StorageUtils.ORIGIN_DOMAIN_KEY, request, response);
+            String state, String secret, String cookiePath) {
+        if (state == null) {
+            return null;
+        }
+        String signedValue = getOnce(StorageUtils.transactionOriginDomainKey(state), request, response, cookiePath);
         if (signedValue == null) {
             return null;
         }
@@ -174,12 +232,15 @@ class TransientCookieStore {
         if (isSameSiteNone && useLegacySameSiteCookie) {
             AuthCookie legacyCookie = new AuthCookie("_" + key, value);
             legacyCookie.setSecure(isSecureCookie);
+            if (cookiePath != null) {
+                legacyCookie.setPath(cookiePath);
+            }
             response.addHeader("Set-Cookie", legacyCookie.buildHeaderString());
         }
 
     }
 
-    private static String getOnce(String cookieName, HttpServletRequest request, HttpServletResponse response) {
+    private static String getOnce(String cookieName, HttpServletRequest request, HttpServletResponse response, String cookiePath) {
         Cookie[] requestCookies = request.getCookies();
         if (requestCookies == null) {
             return null;
@@ -196,7 +257,7 @@ class TransientCookieStore {
         String foundCookieVal = null;
         if (foundCookie != null) {
             foundCookieVal = decode(foundCookie.getValue());
-            delete(foundCookie, response);
+            delete(foundCookie, response, cookiePath);
         }
 
         Cookie foundLegacyCookie = null;
@@ -210,15 +271,20 @@ class TransientCookieStore {
         String foundLegacyCookieVal = null;
         if (foundLegacyCookie != null) {
             foundLegacyCookieVal = decode(foundLegacyCookie.getValue());
-            delete(foundLegacyCookie, response);
+            delete(foundLegacyCookie, response, cookiePath);
         }
 
         return foundCookieVal != null ? foundCookieVal : foundLegacyCookieVal;
     }
 
-    private static void delete(Cookie cookie, HttpServletResponse response) {
+    private static void delete(Cookie cookie, HttpServletResponse response, String cookiePath) {
         cookie.setMaxAge(0);
         cookie.setValue("");
+        // A request cookie carries no Path, so without this the deletion would apply to the
+        // callback's default path and miss a cookie stored under a configured path.
+        if (cookiePath != null) {
+            cookie.setPath(cookiePath);
+        }
         response.addCookie(cookie);
     }
 

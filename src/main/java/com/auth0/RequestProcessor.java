@@ -519,12 +519,18 @@ class RequestProcessor {
      * @throws IdentityVerificationException if an error occurred while processing the request
      */
     Tokens process(HttpServletRequest request, HttpServletResponse response) throws IdentityVerificationException {
-        assertNoError(request);
-        String state = assertValidState(request, response);
+        // Read (and so delete) every transient cookie of this transaction before validating anything,
+        // so that no exit path (an error callback, a state mismatch, a failed exchange) leaves them behind.
+        String stateFromRequest = request.getParameter(KEY_STATE);
+        String cookieState = TransientCookieStore.getState(request, response, cookiePath);
+        String nonce = TransientCookieStore.getNonce(request, response, stateFromRequest, cookiePath);
+        String codeVerifier = TransientCookieStore.getCodeVerifier(request, response, stateFromRequest, clientSecret, cookiePath);
+        // origin_domain is keyed by and HMAC-signed with this transaction's state. If the cookie is missing,
+        // was tampered with or was replayed from a different transaction, this returns null.
+        String originDomain = TransientCookieStore.getSignedOriginDomain(request, response, stateFromRequest, clientSecret, cookiePath);
 
-        // Extract origin_domain from the HMAC-signed cookie, bound to this transaction's state.
-        // If the cookie was tampered with or replayed from a different transaction, returns null.
-        String originDomain = TransientCookieStore.getSignedOriginDomain(request, response, state, clientSecret);
+        assertNoError(request);
+        assertValidState(stateFromRequest, cookieState);
 
         // Fallback if cookie was not set (e.g., single-domain setup without MCD)
         if (originDomain == null) {
@@ -544,7 +550,7 @@ class RequestProcessor {
             throw new InvalidRequestException(MISSING_ACCESS_TOKEN, "Access Token is missing from the response.");
         }
 
-        return getVerifiedTokens(request, response, frontChannelTokens, responseTypeList, originDomain, originIssuer, state);
+        return getVerifiedTokens(request, frontChannelTokens, responseTypeList, originDomain, originIssuer, nonce, codeVerifier);
     }
 
     static boolean requiresFormPostResponseMode(List<String> responseType) {
@@ -560,13 +566,20 @@ class RequestProcessor {
      * @return a Tokens object that wraps the values obtained from the front-channel and/or the code request response.
      * @throws IdentityVerificationException
      */
-    private Tokens getVerifiedTokens(HttpServletRequest request, HttpServletResponse response, Tokens frontChannelTokens, List<String> responseTypeList, String originDomain, String originIssuer, String state)
+    private Tokens getVerifiedTokens(HttpServletRequest request, Tokens frontChannelTokens, List<String> responseTypeList, String originDomain, String originIssuer, String nonce, String codeVerifier)
             throws IdentityVerificationException {
 
         String authorizationCode = request.getParameter(KEY_CODE);
         Tokens codeExchangeTokens = null;
 
-        String nonce = TransientCookieStore.getNonce(request, response, state);
+        if (responseTypeList.contains(KEY_CODE)) {
+            if (authorizationCode == null) {
+                throw new InvalidRequestException(MISSING_AUTHORIZATION_CODE, "The authorization code is missing from the response.");
+            }
+            if (codeVerifier == null) {
+                throw new InvalidRequestException(MISSING_CODE_VERIFIER, "No valid PKCE code verifier was found for this transaction. Check that cookies are not being removed on the server.");
+            }
+        }
 
         try {
             if (responseTypeList.contains(KEY_ID_TOKEN)) {
@@ -576,7 +589,7 @@ class RequestProcessor {
             if (responseTypeList.contains(KEY_CODE)) {
                 // Code/Hybrid flow
                 String redirectUri = request.getRequestURL().toString();
-                codeExchangeTokens = exchangeCodeForTokens(authorizationCode, redirectUri, originDomain);
+                codeExchangeTokens = exchangeCodeForTokens(authorizationCode, codeVerifier, redirectUri, originDomain);
                 if (!responseTypeList.contains(KEY_ID_TOKEN)) {
                     // If we already verified the front-channel token, don't verify it again.
                     String idTokenFromCodeExchange = codeExchangeTokens.getIdToken();
@@ -743,6 +756,9 @@ class RequestProcessor {
         if (responseTypeList.contains(KEY_ID_TOKEN) && nonce != null) {
             creator.withNonce(nonce);
         }
+        if (responseTypeList.contains(KEY_CODE)) {
+            creator.withCodeVerifier(PkceUtils.generateCodeVerifier());
+        }
         if (requiresFormPostResponseMode(responseTypeList)) {
             creator.withParameter(KEY_RESPONSE_MODE, KEY_FORM_POST);
         }
@@ -783,18 +799,15 @@ class RequestProcessor {
      * Checks whether the state received in the request parameters is the same as the one in the state cookie
      * for this request.
      *
-     * @param request  the request
-     * @param response the response, used to remove the state cookie
+     * @param stateFromRequest the state parameter of the callback request
+     * @param cookieState      the state read from this transaction's state cookie
+     * @return the validated state
      * @throws InvalidRequestException if the request contains a different state from the expected one
      */
-    private String assertValidState(HttpServletRequest request, HttpServletResponse response) throws InvalidRequestException {
-        String stateFromRequest = request.getParameter(KEY_STATE);
-
+    private String assertValidState(String stateFromRequest, String cookieState) throws InvalidRequestException {
         if (stateFromRequest == null) {
             throw new InvalidRequestException(INVALID_STATE_ERROR, "The received state doesn't match the expected one. No state parameter was found on the authorization response.");
         }
-
-        String cookieState = TransientCookieStore.getState(request, response);
 
         if (cookieState == null) {
             throw new InvalidRequestException(INVALID_STATE_ERROR, "The received state doesn't match the expected one. No state cookie found. Check that cookies are not being removed on the server.");
@@ -808,18 +821,19 @@ class RequestProcessor {
     }
 
     /**
-     * Calls the Auth0 Authentication API to perform a Code Exchange.
+     * Calls the Auth0 Authentication API to perform a Code Exchange with PKCE.
      *
      * @param authorizationCode the code received on the login response.
+     * @param codeVerifier      the PKCE code verifier stored for this transaction.
      * @param redirectUri       the redirect uri used on login request.
      * @return a new instance of {@link Tokens} with the received credentials.
      * @throws Auth0Exception if the request to the Auth0 server failed.
-     * @see AuthAPI#exchangeCode(String, String)
+     * @see AuthAPI#exchangeCodeWithVerifier(String, String, String)
      */
-    private Tokens exchangeCodeForTokens(String authorizationCode, String redirectUri, String originDomain) throws Auth0Exception {
+    private Tokens exchangeCodeForTokens(String authorizationCode, String codeVerifier, String redirectUri, String originDomain) throws Auth0Exception {
         AuthAPI client = createClientForDomain(originDomain);
         TokenHolder holder = client
-                .exchangeCode(authorizationCode, redirectUri)
+                .exchangeCodeWithVerifier(authorizationCode, codeVerifier, redirectUri)
                 .execute()
                 .getBody();
         String originIssuer = constructIssuer(originDomain);

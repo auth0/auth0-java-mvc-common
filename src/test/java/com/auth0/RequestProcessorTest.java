@@ -814,10 +814,10 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenRequest.execute()).thenThrow(Auth0Exception.class);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -836,14 +836,14 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         // Return a structurally valid JWT with invalid signature so verification fails
         String fakeJwt = "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL3dyb25nLyIsInN1YiI6InVzZXIxMjMiLCJhdWQiOiJ0ZXN0Q2xpZW50SWQiLCJleHAiOjk5OTk5OTk5OTksImlhdCI6MTYwMDAwMDAwMH0.signature";
         when(mockTokenHolder.getIdToken()).thenReturn(fakeJwt);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         // Use mockJwkProvider — token has invalid signature so RS256 verification will fail
         RequestProcessor handler = new RequestProcessor.Builder(
@@ -869,7 +869,7 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         // Return no ID token so verification is skipped
         when(mockTokenHolder.getIdToken()).thenReturn(null);
@@ -879,7 +879,7 @@ public class RequestProcessorTest {
         when(mockTokenHolder.getExpiresIn()).thenReturn(3600L);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -902,11 +902,11 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -963,13 +963,13 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(idToken);
         when(mockTokenHolder.getAccessToken()).thenReturn("backAccessToken");
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -990,12 +990,12 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(idToken);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1017,12 +1017,12 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(idToken);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1047,12 +1047,12 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(idToken);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1075,12 +1075,12 @@ public class RequestProcessorTest {
         params.put("code", "abc123");
         params.put("state", "1234");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state", "1234"));
+        request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(idToken);
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1106,12 +1106,12 @@ public class RequestProcessorTest {
             params.put("code", "abc123");
             params.put("state", "1234");
             MockHttpServletRequest request = getRequest(params);
-            request.setCookies(new Cookie("com.auth0.state", "1234"));
+            request.setCookies(new Cookie("com.auth0.state", "1234"), codeVerifierCookie("1234", "verifier123"));
 
             when(mockTokenHolder.getIdToken()).thenReturn(idToken);
             when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
             when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-            when(mockAuthAPI.exchangeCode(eq("abc123"), anyString())).thenReturn(mockTokenRequest);
+            when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
             RequestProcessor handler = createDefaultRequestProcessor();
             RequestProcessor spy = spy(handler);
@@ -1387,7 +1387,7 @@ public class RequestProcessorTest {
         params.put("code", "auth-code");
         MockHttpServletRequest request = getRequest(params);
         // Transaction-keyed cookie: com.auth0.state.{state_value}
-        request.setCookies(new Cookie("com.auth0.state.txn-state-123", "txn-state-123"));
+        request.setCookies(new Cookie("com.auth0.state.txn-state-123", "txn-state-123"), codeVerifierCookie("txn-state-123", "verifier123"));
 
         when(mockTokenHolder.getIdToken()).thenReturn(null);
         when(mockTokenHolder.getAccessToken()).thenReturn("access");
@@ -1397,7 +1397,7 @@ public class RequestProcessorTest {
         } catch (Auth0Exception e) {
             fail("Unexpected exception");
         }
-        when(mockAuthAPI.exchangeCode(eq("auth-code"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("auth-code"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1407,31 +1407,24 @@ public class RequestProcessorTest {
     }
 
     @Test
-    public void shouldFallbackToLegacyStateCookieWhenTransactionKeyedMissing() {
+    public void shouldNotCompleteCodeFlowStartedBeforePkceWithLegacyStateCookie() {
+        // A login started on v1 has only the fixed-name state cookie and no code verifier, because
+        // v1 never wrote one. The legacy state fallback still passes the state check, but the code
+        // flow can't be completed without a verifier, so the user has to log in again.
         when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
-
         Map<String, Object> params = new HashMap<>();
         params.put("state", "legacy-state-456");
         params.put("code", "auth-code");
         MockHttpServletRequest request = getRequest(params);
-        // Legacy fixed-name cookie (v1 compatibility)
         request.setCookies(new Cookie("com.auth0.state", "legacy-state-456"));
 
-        when(mockTokenHolder.getIdToken()).thenReturn(null);
-        when(mockTokenHolder.getAccessToken()).thenReturn("access");
-        when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
-        try {
-            when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        } catch (Auth0Exception e) {
-            fail("Unexpected exception");
-        }
-        when(mockAuthAPI.exchangeCode(eq("auth-code"), anyString())).thenReturn(mockTokenRequest);
-
-        RequestProcessor handler = createDefaultRequestProcessor();
-        RequestProcessor spy = spy(handler);
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
         doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
 
-        assertDoesNotThrow(() -> spy.process(request, response));
+        InvalidRequestException e = assertThrows(InvalidRequestException.class, () -> spy.process(request, response));
+        assertThat(e.getCode(), is("a0.missing_code_verifier"));
+        verify(mockAuthAPI, never()).exchangeCodeWithVerifier(any(), any(), any());
+        verify(mockAuthAPI, never()).exchangeCode(any(), any());
     }
 
     @Test
@@ -1463,7 +1456,8 @@ public class RequestProcessorTest {
         MockHttpServletRequest request = getRequest(params);
         request.setCookies(
                 new Cookie("com.auth0.state." + state, state),
-                new Cookie("com.auth0.origin_domain", signedDomain)
+                new Cookie("com.auth0.origin_domain." + state, signedDomain),
+                codeVerifierCookie(state, "verifier123")
         );
 
         when(mockDomainProvider.getDomain(any())).thenReturn("fallback.auth0.com");
@@ -1471,7 +1465,7 @@ public class RequestProcessorTest {
         when(mockTokenHolder.getAccessToken()).thenReturn("access");
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("auth-code"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("auth-code"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1492,14 +1486,14 @@ public class RequestProcessorTest {
         params.put("state", state);
         params.put("code", "auth-code");
         MockHttpServletRequest request = getRequest(params);
-        request.setCookies(new Cookie("com.auth0.state." + state, state));
+        request.setCookies(new Cookie("com.auth0.state." + state, state), codeVerifierCookie(state, "verifier123"));
 
         when(mockDomainProvider.getDomain(any())).thenReturn(fallbackDomain);
         when(mockTokenHolder.getIdToken()).thenReturn(null);
         when(mockTokenHolder.getAccessToken()).thenReturn("access");
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("auth-code"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("auth-code"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1525,7 +1519,8 @@ public class RequestProcessorTest {
         MockHttpServletRequest request = getRequest(params);
         request.setCookies(
                 new Cookie("com.auth0.state." + state, state),
-                new Cookie("com.auth0.origin_domain", signedDomain)
+                new Cookie("com.auth0.origin_domain." + state, signedDomain),
+                codeVerifierCookie(state, "verifier123")
         );
 
         when(mockDomainProvider.getDomain(any())).thenReturn(fallbackDomain);
@@ -1533,7 +1528,7 @@ public class RequestProcessorTest {
         when(mockTokenHolder.getAccessToken()).thenReturn("access");
         when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
         when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
-        when(mockAuthAPI.exchangeCode(eq("auth-code"), anyString())).thenReturn(mockTokenRequest);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("auth-code"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
 
         RequestProcessor handler = createDefaultRequestProcessor();
         RequestProcessor spy = spy(handler);
@@ -1587,6 +1582,312 @@ public class RequestProcessorTest {
             builder.withClaim("org_id", orgId);
         }
         return builder.sign(Algorithm.HMAC256(CLIENT_SECRET));
+    }
+
+    // --- PKCE Tests ---
+
+    private static String codeVerifierHeader(MockHttpServletResponse response, String state) {
+        for (String header : response.getHeaders("Set-Cookie")) {
+            if (header.startsWith("com.auth0.code_verifier." + state + "=")) {
+                return header;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void shouldAddCodeChallengeForCodeResponseType() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+        RequestProcessor processor = createDefaultRequestProcessor();
+
+        String url = processor.buildAuthorizeUrl(request, response, "https://callback.com", "state123", "nonce123").build();
+
+        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.parse(url);
+        String challenge = parsed.queryParameter("code_challenge");
+        assertThat(challenge.length(), is(43));
+        assertThat(parsed.queryParameter("code_challenge_method"), is("S256"));
+
+        String header = codeVerifierHeader(response, "state123");
+        assertThat(header, is(notNullValue()));
+        String signedVerifier = java.net.URLDecoder.decode(
+                header.substring(header.indexOf('=') + 1, header.indexOf(';')), java.nio.charset.StandardCharsets.UTF_8);
+        String verifier = SignedCookieUtils.verifyAndExtract(signedVerifier, "state123", CLIENT_SECRET);
+        assertThat(verifier, is(notNullValue()));
+        assertThat(PkceUtils.generateCodeChallenge(verifier), is(challenge));
+    }
+
+    @Test
+    public void shouldAddCodeChallengeForHybridResponseType() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+        RequestProcessor processor = createRequestProcessorWithResponseType("code id_token");
+
+        String url = processor.buildAuthorizeUrl(request, response, "https://callback.com", "state123", "nonce123").build();
+
+        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.parse(url);
+        assertThat(parsed.queryParameter("code_challenge"), is(notNullValue()));
+        assertThat(parsed.queryParameter("code_challenge_method"), is("S256"));
+        assertThat(codeVerifierHeader(response, "state123"), containsString("SameSite=None"));
+    }
+
+    @Test
+    public void shouldNotAddCodeChallengeForImplicitResponseType() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+        RequestProcessor processor = createRequestProcessorWithResponseType("id_token token");
+
+        String url = processor.buildAuthorizeUrl(request, response, "https://callback.com", "state123", "nonce123").build();
+
+        assertThat(okhttp3.HttpUrl.parse(url).queryParameter("code_challenge"), is(nullValue()));
+        for (String header : response.getHeaders("Set-Cookie")) {
+            assertThat(header, not(containsString("com.auth0.code_verifier")));
+        }
+    }
+
+    @Test
+    public void shouldExchangeCodeWithVerifierFromCookie() throws Exception {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"), codeVerifierCookie("1234", "verifier123"));
+
+        when(mockTokenHolder.getAccessToken()).thenReturn("access");
+        when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
+        when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), eq("verifier123"), anyString())).thenReturn(mockTokenRequest);
+
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        spy.process(request, response);
+
+        verify(mockAuthAPI).exchangeCodeWithVerifier("abc123", "verifier123", "https://me.auth0.com:80/callback");
+        verify(mockAuthAPI, never()).exchangeCode(anyString(), anyString());
+        assertThat(response.getCookie("com.auth0.code_verifier.1234").getMaxAge(), is(0));
+    }
+
+    @Test
+    public void shouldThrowWhenCodeVerifierCookieMissing() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"));
+
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class, () -> spy.process(request, response));
+        assertThat(e.getCode(), is("a0.missing_code_verifier"));
+        assertThat(e.getMessage(), is("No valid PKCE code verifier was found for this transaction. Check that cookies are not being removed on the server."));
+        verify(mockAuthAPI, never()).exchangeCodeWithVerifier(any(), any(), any());
+        verify(mockAuthAPI, never()).exchangeCode(any(), any());
+    }
+
+    @Test
+    public void shouldThrowWhenCodeVerifierCookieMissingInHybridFlow() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+
+        String idToken = JWT.create()
+                .withIssuer(ISSUER)
+                .withAudience(CLIENT_ID)
+                .withSubject("user123")
+                .withClaim("nonce", "n1")
+                .withIssuedAt(new Date())
+                .withExpiresAt(new Date((nowSeconds() + 3600) * 1000L))
+                .sign(Algorithm.HMAC256(CLIENT_SECRET));
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "1234");
+        params.put("id_token", idToken);
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"), new Cookie("com.auth0.nonce.1234", "n1"));
+
+        RequestProcessor spy = spy(createRequestProcessorWithResponseType("code id_token"));
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class, () -> spy.process(request, response));
+        assertThat(e.getCode(), is("a0.missing_code_verifier"));
+        verify(mockAuthAPI, never()).exchangeCodeWithVerifier(any(), any(), any());
+    }
+
+    @Test
+    public void shouldNotRequireVerifierForImplicitCallback() throws Exception {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+
+        String idToken = JWT.create()
+                .withIssuer(ISSUER)
+                .withAudience(CLIENT_ID)
+                .withSubject("user123")
+                .withClaim("nonce", "n1")
+                .withIssuedAt(new Date())
+                .withExpiresAt(new Date((nowSeconds() + 3600) * 1000L))
+                .sign(Algorithm.HMAC256(CLIENT_SECRET));
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("state", "1234");
+        params.put("id_token", idToken);
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"), new Cookie("com.auth0.nonce.1234", "n1"));
+
+        RequestProcessor processor = createRequestProcessorWithResponseType(RESPONSE_TYPE_ID_TOKEN);
+
+        Tokens tokens = processor.process(request, response);
+        assertThat(tokens.getIdToken(), is(idToken));
+    }
+
+    @Test
+    public void shouldUseVerifierMatchingCallbackState() throws Exception {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "5678");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(
+                new Cookie("com.auth0.state.1234", "1234"),
+                new Cookie("com.auth0.state.5678", "5678"),
+                codeVerifierCookie("1234", "v-1234"),
+                codeVerifierCookie("5678", "v-5678"));
+
+        when(mockTokenHolder.getAccessToken()).thenReturn("access");
+        when(mockTokenResponse.getBody()).thenReturn(mockTokenHolder);
+        when(mockTokenRequest.execute()).thenReturn(mockTokenResponse);
+        when(mockAuthAPI.exchangeCodeWithVerifier(eq("abc123"), anyString(), anyString())).thenReturn(mockTokenRequest);
+
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        spy.process(request, response);
+
+        verify(mockAuthAPI).exchangeCodeWithVerifier(eq("abc123"), eq("v-5678"), anyString());
+    }
+
+    // --- Transaction cookie cleanup and callback validation ---
+
+    @Test
+    public void shouldDeleteAllTransactionCookiesWhenCallbackContainsError() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("error", "login_required");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(
+                new Cookie("com.auth0.state.1234", "1234"),
+                new Cookie("com.auth0.nonce.1234", "nonce"),
+                codeVerifierCookie("1234", "verifier123"),
+                new Cookie("com.auth0.origin_domain.1234", SignedCookieUtils.sign(DOMAIN, "1234", CLIENT_SECRET)));
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class,
+                () -> createDefaultRequestProcessor().process(request, response));
+        assertThat(e.getCode(), is("login_required"));
+
+        assertDeleted("com.auth0.state.1234");
+        assertDeleted("com.auth0.nonce.1234");
+        assertDeleted("com.auth0.code_verifier.1234");
+        assertDeleted("com.auth0.origin_domain.1234");
+    }
+
+    @Test
+    public void shouldDeleteCodeVerifierCookieWhenStateDoesNotMatch() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "9999"), codeVerifierCookie("1234", "verifier123"));
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class,
+                () -> createDefaultRequestProcessor().process(request, response));
+        assertThat(e.getCode(), is("a0.invalid_state"));
+        assertDeleted("com.auth0.code_verifier.1234");
+    }
+
+    @Test
+    public void shouldNotDeleteCookiesOfAnotherLoginOnForgedCallback() {
+        // A login is in progress with state "real"; a forged callback arrives with a made-up state.
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "attacker-code");
+        params.put("state", "forged");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(
+                new Cookie("com.auth0.state.real", "real"),
+                codeVerifierCookie("real", "verifier123"),
+                new Cookie("com.auth0.origin_domain.real", SignedCookieUtils.sign("brand-a.auth0.com", "real", CLIENT_SECRET)));
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class,
+                () -> createDefaultRequestProcessor().process(request, response));
+
+        assertThat(e.getCode(), is("a0.invalid_state"));
+        assertThat(response.getCookie("com.auth0.state.real"), is(nullValue()));
+        assertThat(response.getCookie("com.auth0.code_verifier.real"), is(nullValue()));
+        assertThat(response.getCookie("com.auth0.origin_domain.real"), is(nullValue()));
+    }
+
+    @Test
+    public void shouldDeleteTransactionCookiesWithConfiguredCookiePath() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("error", "access_denied");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"), codeVerifierCookie("1234", "verifier123"));
+
+        RequestProcessor processor = new RequestProcessor.Builder(mockDomainProvider, RESPONSE_TYPE_CODE, CLIENT_ID, CLIENT_SECRET)
+                .withJwkProvider(mockJwkProvider)
+                .withCookiePath("/")
+                .build();
+
+        assertThrows(InvalidRequestException.class, () -> processor.process(request, response));
+        assertThat(response.getCookie("com.auth0.state.1234").getPath(), is("/"));
+        assertThat(response.getCookie("com.auth0.code_verifier.1234").getPath(), is("/"));
+    }
+
+    @Test
+    public void shouldThrowInvalidRequestWhenAuthorizationCodeIsMissing() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+        Map<String, Object> params = new HashMap<>();
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(new Cookie("com.auth0.state.1234", "1234"), codeVerifierCookie("1234", "verifier123"));
+
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class, () -> spy.process(request, response));
+        assertThat(e.getCode(), is("a0.missing_authorization_code"));
+        verify(mockAuthAPI, never()).exchangeCodeWithVerifier(any(), any(), any());
+    }
+
+    @Test
+    public void shouldRejectTamperedCodeVerifierCookie() {
+        when(mockDomainProvider.getDomain(any())).thenReturn(DOMAIN);
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "abc123");
+        params.put("state", "1234");
+        MockHttpServletRequest request = getRequest(params);
+        String signed = SignedCookieUtils.sign("verifier123", "1234", CLIENT_SECRET);
+        request.setCookies(
+                new Cookie("com.auth0.state.1234", "1234"),
+                new Cookie("com.auth0.code_verifier.1234", signed.replaceFirst("^verifier123", "attackerVerifier")));
+
+        RequestProcessor spy = spy(createDefaultRequestProcessor());
+        doReturn(mockAuthAPI).when(spy).createClientForDomain(anyString());
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class, () -> spy.process(request, response));
+        assertThat(e.getCode(), is("a0.missing_code_verifier"));
+        verify(mockAuthAPI, never()).exchangeCodeWithVerifier(any(), any(), any());
+    }
+
+    private void assertDeleted(String cookieName) {
+        Cookie deleted = response.getCookie(cookieName);
+        assertThat(cookieName + " should be deleted", deleted, is(notNullValue()));
+        assertThat(deleted.getMaxAge(), is(0));
+    }
+
+    private static Cookie codeVerifierCookie(String state, String verifier) {
+        return new Cookie("com.auth0.code_verifier." + state, SignedCookieUtils.sign(verifier, state, CLIENT_SECRET));
     }
 
     private RequestProcessor createDefaultRequestProcessor() {
