@@ -29,7 +29,7 @@ public class PkceUtilsTest {
 
     @Test
     public void shouldThrowOnNullVerifier() {
-        assertThrows(IllegalArgumentException.class, () -> PkceUtils.generateCodeChallenge(null));
+        assertThrows(NullPointerException.class, () -> PkceUtils.generateCodeChallenge(null));
     }
 
     @Test

@@ -175,8 +175,10 @@ public class AuthorizeUrl {
 
     /**
      * Sets the PKCE code verifier for this transaction. Adds the derived S256 {@code code_challenge} to the
-     * request and stores the verifier as a transient cookie when the URL is built.
+     * request and stores the verifier as an HMAC-signed transient cookie when the URL is built.
      * Called internally by RequestProcessor for authorization code flows.
+     *
+     * The cookie is signed with the client secret set via {@link #withOriginDomain(String, String)}.
      *
      * @param codeVerifier the code verifier to set
      * @return the builder instance
@@ -267,12 +269,15 @@ public class AuthorizeUrl {
         if (used) {
             throw new IllegalStateException("The AuthorizeUrl instance must not be reused.");
         }
+        if (codeVerifier != null && clientSecret == null) {
+            throw new IllegalStateException("A client secret is required to sign the PKCE code verifier cookie.");
+        }
 
         SameSite sameSiteValue = containsFormPost() ? SameSite.NONE : SameSite.LAX;
 
         TransientCookieStore.storeState(response, state, sameSiteValue, useLegacySameSiteCookie, setSecureCookie, cookiePath);
         TransientCookieStore.storeNonce(response, nonce, state, sameSiteValue, useLegacySameSiteCookie, setSecureCookie, cookiePath);
-        TransientCookieStore.storeCodeVerifier(response, codeVerifier, state, sameSiteValue, useLegacySameSiteCookie, setSecureCookie, cookiePath);
+        TransientCookieStore.storeCodeVerifier(response, codeVerifier, state, clientSecret, sameSiteValue, useLegacySameSiteCookie, setSecureCookie, cookiePath);
 
         // Store HMAC-signed origin domain bound to this transaction's state
         if (originDomain != null && clientSecret != null && state != null) {

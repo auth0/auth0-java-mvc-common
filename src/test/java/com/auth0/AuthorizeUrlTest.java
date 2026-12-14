@@ -332,11 +332,13 @@ public class AuthorizeUrlTest {
 
     private static final String RFC_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     private static final String RFC_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    private static final String PKCE_SECRET = "clientSecret";
 
     @Test
     public void shouldAddCodeChallengeAndStoreVerifierCookie() {
         String url = new AuthorizeUrl(client, response, "https://redirect.to/me", "code")
                 .withState("stateVal")
+                .withOriginDomain("domain.com", PKCE_SECRET)
                 .withCodeVerifier(RFC_VERIFIER)
                 .build();
 
@@ -346,7 +348,18 @@ public class AuthorizeUrlTest {
         assertThat(parsed.queryParameter("code_verifier"), is(nullValue()));
 
         Collection<String> headers = response.getHeaders("Set-Cookie");
-        assertThat(headers, hasItem(containsString("com.auth0.code_verifier.stateVal=" + RFC_VERIFIER)));
+        assertThat(headers, hasItem(containsString("com.auth0.code_verifier.stateVal=" + signedVerifierCookieValue() + ";")));
+    }
+
+    @Test
+    public void shouldRequireClientSecretToSignCodeVerifier() {
+        AuthorizeUrl url = new AuthorizeUrl(client, response, "https://redirect.to/me", "code")
+                .withState("stateVal")
+                .withCodeVerifier(RFC_VERIFIER);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, url::build);
+        assertThat(e.getMessage(), is("A client secret is required to sign the PKCE code verifier cookie."));
+        assertThat(response.getHeaders("Set-Cookie").size(), is(0));
     }
 
     @Test
@@ -395,6 +408,7 @@ public class AuthorizeUrlTest {
 
         new AuthorizeUrl(authAPIMock, response, "https://domain.com/callback", "code")
                 .withState("stateVal")
+                .withOriginDomain("domain.com", PKCE_SECRET)
                 .withCodeVerifier(RFC_VERIFIER)
                 .fromPushedAuthorizationRequest();
 
@@ -403,6 +417,14 @@ public class AuthorizeUrlTest {
         assertThat(captor.getValue().get("code_challenge"), is(RFC_CHALLENGE));
         assertThat(captor.getValue().get("code_challenge_method"), is("S256"));
         assertThat(captor.getValue().containsKey("code_verifier"), is(false));
-        assertThat(response.getHeaders("Set-Cookie"), hasItem(containsString("com.auth0.code_verifier.stateVal=" + RFC_VERIFIER)));
+        assertThat(response.getHeaders("Set-Cookie"), hasItem(containsString("com.auth0.code_verifier.stateVal=" + signedVerifierCookieValue() + ";")));
+    }
+
+    private static String signedVerifierCookieValue() {
+        try {
+            return java.net.URLEncoder.encode(SignedCookieUtils.sign(RFC_VERIFIER, "stateVal", PKCE_SECRET), "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new AssertionError(e);
+        }
     }
 }

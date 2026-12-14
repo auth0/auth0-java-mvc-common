@@ -58,7 +58,7 @@ auth0-java-mvc-common/
 | `src/main/java/com/auth0/AuthenticationController.java` | Public entry point. Builder-configured; `handle()`, `buildAuthorizeUrl()`, `renewAuth()`, CIBA (`backChannelAuthorize`/`backChannelPoll`), CTE (`customTokenExchange`/`loginWithCustomTokenExchange`), Token Vault (`getTokenForConnection*`) |
 | `src/main/java/com/auth0/RequestProcessor.java` | Internal engine for OAuth callbacks and token exchange (`execute*` methods) — the real business logic behind the controller |
 | `src/main/java/com/auth0/AuthorizeUrl.java` | One-time fluent builder for the `/authorize` URL; stores state/nonce into cookies on `build()` |
-| `src/main/java/com/auth0/TransientCookieStore.java` + `AuthCookie.java` + `SignedCookieUtils.java` | Signed, transaction-keyed cookie storage for state/nonce with SameSite handling |
+| `src/main/java/com/auth0/TransientCookieStore.java` + `AuthCookie.java` + `SignedCookieUtils.java` | Transaction-keyed cookie storage for state/nonce/PKCE code verifier with SameSite handling; origin-domain and code-verifier cookies are HMAC-signed |
 | `src/main/java/com/auth0/Tokens.java` | Value object holding the tokens returned to the caller |
 | `src/main/java/com/auth0/DomainResolver.java` + `*DomainProvider.java` | Multiple Custom Domains (MCD) support — resolve the Auth0 domain per request |
 | `.version` | Release version (currently `2.0.0-beta.2`); consumed by `gradle/versioning.gradle` |
@@ -99,7 +99,7 @@ auth0-java-mvc-common/
 ## Security Considerations
 
 - **State & nonce:** Every authorization request generates state and nonce that are stored in signed, transaction-keyed cookies (`TransientCookieStore`) and validated on callback in `RequestProcessor`. Transaction-keying prevents multi-tab OAuth state races. Never bypass this store or accept unvalidated state/nonce.
-- **Signed cookies:** `SignedCookieUtils` HMAC-signs transient cookies using the client secret. Preserve signing/verification on any new cookie you add for the auth transaction.
+- **Signed cookies:** `SignedCookieUtils` HMAC-signs the origin-domain and PKCE code-verifier cookies with the client secret, bound to the transaction's state. The state and nonce cookies are stored unsigned. Preserve signing/verification on any new cookie you add for the auth transaction.
 - **SameSite strategy:** Code flow uses `SameSite=Lax`; ID-token / form_post flows use `SameSite=None; Secure` plus a legacy fallback cookie for older browsers. `withLegacySameSiteCookie(false)`, `withSecureCookie(true)`, and `withCookiePath(...)` tune this.
 - **Token validation:** ID tokens are validated (issuer, audience, nonce, signature via `jwks-rsa` for RS256, with `withClockSkew` tolerance and optional `withAuthenticationMaxAge`). Do not relax these checks.
 - **Deprecated session-only paths:** The `HttpServletRequest`-only overloads store state/nonce in the session and are incompatible with `SameSite` restrictions — prefer the request+response overloads.

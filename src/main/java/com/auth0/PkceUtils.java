@@ -30,7 +30,7 @@ final class PkceUtils {
      * @return the code challenge.
      */
     static String generateCodeChallenge(String codeVerifier) {
-        Validate.isTrue(codeVerifier != null, "codeVerifier must not be null");
+        Validate.notNull(codeVerifier, "codeVerifier must not be null");
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] digest = md.digest(codeVerifier.getBytes(StandardCharsets.US_ASCII));

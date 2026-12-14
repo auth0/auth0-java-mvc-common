@@ -11,6 +11,7 @@ v2.0.0 is a major release that includes:
 - **Deprecated API removal:** Session-based methods and classes removed
 - **ID Token validation rewrite:** Delegated to `auth0-java` v3 (removes custom verification stack)
 - **Multi-tab login fix:** Transaction-keyed cookies prevent concurrent login race conditions
+- **PKCE always on:** Every authorization code login uses PKCE (`S256`), with no opt-out
 - **JPMS module support:** Declared as `com.auth0.mvc.commons` module
 - **Dependency upgrades:** auth0-java v3.5.1, java-jwt v4.5.0, jwks-rsa v0.24.1, Gradle 8.x
 
@@ -225,6 +226,36 @@ If your application imports `auth0-java` classes directly, note these changes:
 
 ---
 
+### 10. PKCE Always On (Behavior Change)
+
+In v1, the authorization code flow did not use PKCE. In v2, every login whose `response_type` contains `code` (`code`, `code id_token`) uses PKCE (`S256`), and it can't be turned off:
+
+- `buildAuthorizeUrl(...)` adds `code_challenge` and `code_challenge_method=S256` to the authorize request and stores the matching verifier in an HMAC-signed cookie (`com.auth0.code_verifier.{state}`).
+- `handle(...)` sends that verifier as `code_verifier` on the code exchange.
+
+This affects your application if:
+
+1. **You set PKCE parameters yourself.** `withParameter("code_challenge", ...)` and `withParameter("code_challenge_method", ...)` now throw an `IllegalArgumentException`. Remove those calls; the SDK generates the values.
+
+   ```java
+   // v1: your own PKCE
+   controller.buildAuthorizeUrl(request, response, redirectUri)
+       .withParameter("code_challenge", challenge)
+       .withParameter("code_challenge_method", "S256")
+       .build();
+
+   // v2: remove the parameters
+   controller.buildAuthorizeUrl(request, response, redirectUri).build();
+   ```
+
+2. **You exchange the authorization code yourself** (or on another service) instead of calling `handle(...)`. Auth0 rejects that exchange, because the authorize request carried a `code_challenge` and your exchange doesn't send the matching `code_verifier`. Process the callback with `handle(request, response)`.
+
+3. **A login is in progress while you deploy the upgrade.** The callback of a login started on v1 (or on `2.0.0-beta.2`) has no verifier cookie, so `handle(...)` throws an `InvalidRequestException` with the code `a0.missing_code_verifier`. The same happens during a rolling deploy when a login starts on an old instance and completes on an upgraded one. The reverse (start on an upgraded instance, complete on an old one) fails at the code exchange with `a0.api_error`. In every case the user only needs to log in again; sticky sessions avoid the rolling-deploy cases.
+
+Implicit logins (`id_token`, `id_token token`) and flows that don't go through `/authorize` (refresh token, Custom Token Exchange, Token Vault, CIBA) are unchanged. See [PKCE in EXAMPLES.md](EXAMPLES.md#pkce) for details.
+
+---
+
 ## What's New in v2
 
 ### MCD Security Hardening
@@ -328,6 +359,7 @@ Use this checklist to verify your migration is complete:
 - [ ] **HttpOptions:** Remove any `withHttpOptions()` calls from Builder
 - [ ] **Deleted classes:** Remove references to `SignatureVerifier`, `AsymmetricSignatureVerifier`, `SymmetricSignatureVerifier`, `IdTokenVerifier`, `AlgorithmNameVerifier`, `TokenValidationException`, `RandomStorage`, `SessionUtils`
 - [ ] **auth0-java:** Update `auth0-java` dependency to v3.x if used directly in your app
+- [ ] **PKCE:** Remove any `withParameter("code_challenge"...)` / `withParameter("code_challenge_method"...)` calls, and process the callback with `handle(request, response)` rather than exchanging the code yourself
 - [ ] **Spring Boot:** If applicable, upgrade to Spring Boot 3.x
 - [ ] **JPMS:** If using Java modules, add `requires com.auth0.mvc.commons;`
 - [ ] **Test:** Verify login flow works end-to-end (authorize -> callback -> tokens)
@@ -432,6 +464,10 @@ This error occurs when the state cookie is not found on callback. Common causes:
 1. **Cookie blocked by SameSite policy:** Ensure your callback is served over HTTPS in production. Use `.withSecureCookie(true)` if needed.
 2. **Cookie path mismatch:** If your app is deployed at a sub-path, configure `.withCookiePath("/your-app")`.
 3. **Third-party cookie restrictions:** Some browsers block cookies in cross-origin iframes. Avoid embedding the login flow in an iframe.
+
+### `a0.missing_code_verifier`
+
+The PKCE verifier cookie for this login was not found on callback, or its signature didn't verify. Common causes: the login started before the upgrade or on an instance running v1, the cookie expired (10 minutes), it was blocked by a SameSite policy, or the callback was opened in a different browser. Start a new login. See [PKCE in EXAMPLES.md](EXAMPLES.md#pkce).
 
 ### "Failed to get public key for key ID"
 
