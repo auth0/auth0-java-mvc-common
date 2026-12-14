@@ -449,7 +449,7 @@ public class TransientCookieStoreTest {
         List<String> headers = response.getHeaders("Set-Cookie");
         assertThat(headers.size(), is(1));
         String header = headers.get(0);
-        assertThat(header, containsString("com.auth0.origin_domain="));
+        assertThat(header, containsString("com.auth0.origin_domain." + TEST_STATE + "="));
         assertThat(header, containsString("SameSite=Lax"));
         assertThat(header, containsString("HttpOnly"));
     }
@@ -468,7 +468,7 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldRetrieveAndVerifySignedOriginDomain() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
         String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
@@ -477,7 +477,7 @@ public class TransientCookieStoreTest {
 
     @Test
     public void shouldReturnNullForTamperedOriginDomain() {
-        Cookie cookie = new Cookie("com.auth0.origin_domain",
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE,
                 "evil.auth0.com|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
         request.setCookies(cookie);
 
@@ -494,7 +494,7 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldReturnNullForWrongSecret() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
         String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, "wrong-secret", null);
@@ -504,7 +504,7 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldReturnNullForWrongState() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain.different-state", signedValue);
         request.setCookies(cookie);
 
         String domain = TransientCookieStore.getSignedOriginDomain(request, response, "different-state", TEST_SECRET, null);
@@ -514,7 +514,7 @@ public class TransientCookieStoreTest {
     @Test
     public void shouldDeleteOriginDomainCookieAfterReading() {
         String signedValue = SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET);
-        Cookie cookie = new Cookie("com.auth0.origin_domain", signedValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, signedValue);
         request.setCookies(cookie);
 
         String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
@@ -524,7 +524,7 @@ public class TransientCookieStoreTest {
         assertThat(responseCookies, is(notNullValue()));
         boolean foundDeleted = false;
         for (Cookie c : responseCookies) {
-            if (c.getName().equals("com.auth0.origin_domain")) {
+            if (c.getName().equals("com.auth0.origin_domain." + TEST_STATE)) {
                 assertThat(c.getMaxAge(), is(0));
                 assertThat(c.getValue(), is(""));
                 foundDeleted = true;
@@ -544,7 +544,7 @@ public class TransientCookieStoreTest {
         String header = headers.get(0);
         String cookieValue = header.split(";")[0].split("=", 2)[1];
 
-        Cookie cookie = new Cookie("com.auth0.origin_domain", cookieValue);
+        Cookie cookie = new Cookie("com.auth0.origin_domain." + TEST_STATE, cookieValue);
 
         MockHttpServletRequest callbackRequest = new MockHttpServletRequest();
         MockHttpServletResponse callbackResponse = new MockHttpServletResponse();
@@ -552,6 +552,57 @@ public class TransientCookieStoreTest {
 
         String domain = TransientCookieStore.getSignedOriginDomain(callbackRequest, callbackResponse, TEST_STATE, TEST_SECRET, null);
         assertThat(domain, is(TEST_DOMAIN));
+    }
+
+    @Test
+    public void shouldKeepOriginDomainOfConcurrentTransactionsSeparate() {
+        TransientCookieStore.storeSignedOriginDomain(response, "tenant-a.auth0.com", "stateA",
+                SameSite.LAX, null, false, TEST_SECRET);
+        TransientCookieStore.storeSignedOriginDomain(response, "tenant-b.auth0.com", "stateB",
+                SameSite.LAX, null, false, TEST_SECRET);
+
+        List<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers.size(), is(2));
+        assertThat(headers.get(0), startsWith("com.auth0.origin_domain.stateA="));
+        assertThat(headers.get(1), startsWith("com.auth0.origin_domain.stateB="));
+
+        request.setCookies(
+                new Cookie("com.auth0.origin_domain.stateA", SignedCookieUtils.sign("tenant-a.auth0.com", "stateA", TEST_SECRET)),
+                new Cookie("com.auth0.origin_domain.stateB", SignedCookieUtils.sign("tenant-b.auth0.com", "stateB", TEST_SECRET)));
+
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, "stateA", TEST_SECRET, null), is("tenant-a.auth0.com"));
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, "stateB", TEST_SECRET, null), is("tenant-b.auth0.com"));
+    }
+
+    @Test
+    public void shouldNotTouchOriginDomainOfAnotherTransaction() {
+        request.setCookies(new Cookie("com.auth0.origin_domain." + TEST_STATE,
+                SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET)));
+
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, "forged-state", TEST_SECRET, null);
+
+        assertThat(domain, is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
+    }
+
+    @Test
+    public void shouldNotFallBackToFixedNameOriginDomainCookie() {
+        Cookie legacy = new Cookie("com.auth0.origin_domain", SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET));
+        request.setCookies(legacy);
+
+        String domain = TransientCookieStore.getSignedOriginDomain(request, response, TEST_STATE, TEST_SECRET, null);
+
+        assertThat(domain, is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
+    }
+
+    @Test
+    public void shouldReturnNullOriginDomainForNullState() {
+        request.setCookies(new Cookie("com.auth0.origin_domain." + TEST_STATE,
+                SignedCookieUtils.sign(TEST_DOMAIN, TEST_STATE, TEST_SECRET)));
+
+        assertThat(TransientCookieStore.getSignedOriginDomain(request, response, null, TEST_SECRET, null), is(nullValue()));
+        assertThat(response.getCookies().length, is(0));
     }
 
     @Test

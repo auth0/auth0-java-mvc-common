@@ -281,14 +281,16 @@ v2 embeds the state value in the cookie name, isolating each login flow:
 com.auth0.state = <last_tab_state>
 com.auth0.nonce = <last_tab_nonce>
 
-# v2 — each tab gets its own cookie
-com.auth0.state.abc123 = abc123
-com.auth0.nonce.abc123 = <nonce_for_abc123>
-com.auth0.state.xyz789 = xyz789
-com.auth0.nonce.xyz789 = <nonce_for_xyz789>
+# v2 — each tab gets its own cookies
+com.auth0.state.abc123         = abc123
+com.auth0.nonce.abc123         = <nonce_for_abc123>          (only when a nonce is sent)
+com.auth0.code_verifier.abc123 = <signed PKCE verifier>
+com.auth0.origin_domain.abc123 = <signed domain>
+com.auth0.state.xyz789         = xyz789
+...
 ```
 
-**Backward compatible during rolling upgrades:** On callback, v2 checks for the transaction-keyed cookie first, then falls back to the legacy fixed-name cookie for in-flight transactions that started before the upgrade.
+**Backward compatible during rolling upgrades:** On callback, v2 checks for the transaction-keyed state and nonce cookies first, then falls back to the legacy fixed-name cookies for in-flight transactions that started before the upgrade. The code verifier and origin domain have no fixed-name fallback: a code-flow login started before the upgrade fails once with `a0.missing_code_verifier` (see [PKCE Always On](#10-pkce-always-on-behavior-change)), and a missing origin domain cookie falls back to the configured domain or `DomainResolver`.
 
 ---
 

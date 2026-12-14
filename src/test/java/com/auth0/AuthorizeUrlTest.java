@@ -352,6 +352,18 @@ public class AuthorizeUrlTest {
     }
 
     @Test
+    public void shouldStoreOriginDomainCookieKeyedByState() {
+        new AuthorizeUrl(client, response, "https://redirect.to/me", "code")
+                .withState("stateVal")
+                .withOriginDomain("domain.com", PKCE_SECRET)
+                .build();
+
+        Collection<String> headers = response.getHeaders("Set-Cookie");
+        assertThat(headers, hasItem(org.hamcrest.CoreMatchers.startsWith("com.auth0.origin_domain.stateVal=")));
+        assertThat(headers, not(hasItem(org.hamcrest.CoreMatchers.startsWith("com.auth0.origin_domain="))));
+    }
+
+    @Test
     public void shouldRequireClientSecretToSignCodeVerifier() {
         AuthorizeUrl url = new AuthorizeUrl(client, response, "https://redirect.to/me", "code")
                 .withState("stateVal")

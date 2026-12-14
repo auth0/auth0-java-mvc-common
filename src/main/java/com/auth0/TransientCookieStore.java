@@ -160,7 +160,9 @@ class TransientCookieStore {
     }
 
     /**
-     * Stores the origin domain as an HMAC-signed cookie, bound to the state parameter.
+     * Stores the origin domain as an HMAC-signed, transaction-keyed cookie, bound to the state parameter.
+     * The cookie is named after the state, so concurrent logins (for example in several tabs) each keep
+     * their own domain, and a callback can only read or remove the cookie of its own transaction.
      * The HMAC is computed over both the domain and the state, ensuring the cookie
      * cannot be replayed across different transactions.
      *
@@ -175,12 +177,15 @@ class TransientCookieStore {
     static void storeSignedOriginDomain(HttpServletResponse response, String domain, String state,
             SameSite sameSite, String path, boolean isSecure, String secret) {
         String signedDomain = SignedCookieUtils.sign(domain, state, secret);
-        store(response, StorageUtils.ORIGIN_DOMAIN_KEY, signedDomain, sameSite, true, isSecure, path);
+        store(response, StorageUtils.transactionOriginDomainKey(state), signedDomain, sameSite, true, isSecure, path);
     }
 
     /**
-     * Retrieves and verifies the HMAC-signed origin domain cookie, checking that
+     * Retrieves, removes and verifies the HMAC-signed origin domain cookie of this transaction, checking that
      * the HMAC was computed with the given state (transaction binding).
+     * There is no fallback to the earlier fixed-name cookie: reading it would let any callback remove the
+     * domain of another login in progress. When the cookie is missing, the caller falls back to the
+     * configured domain provider.
      *
      * @param request  the request to read the cookie from
      * @param response the response used to delete the cookie after reading
@@ -192,7 +197,10 @@ class TransientCookieStore {
      */
     static String getSignedOriginDomain(HttpServletRequest request, HttpServletResponse response,
             String state, String secret, String cookiePath) {
-        String signedValue = getOnce(StorageUtils.ORIGIN_DOMAIN_KEY, request, response, cookiePath);
+        if (state == null) {
+            return null;
+        }
+        String signedValue = getOnce(StorageUtils.transactionOriginDomainKey(state), request, response, cookiePath);
         if (signedValue == null) {
             return null;
         }

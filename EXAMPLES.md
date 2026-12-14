@@ -164,8 +164,8 @@ public class CallbackServlet extends HttpServlet {
 
 ### How it works
 
-1. When `buildAuthorizeUrl()` is called, the `DomainResolver` resolves the domain from the current request. The resolved domain and its issuer are stored as transient cookies (`com.auth0.origin_domain`, `com.auth0.origin_issuer`).
-2. When the callback is handled via `handle()`, the stored domain and issuer are retrieved from cookies. The library creates a domain-specific API client for the code exchange and validates that the ID token's `iss` claim matches the expected issuer.
+1. When `buildAuthorizeUrl()` is called, the `DomainResolver` resolves the domain from the current request. The resolved domain is stored in a transient cookie named after the login's state (`com.auth0.origin_domain.{state}`), HMAC-signed with the client secret and bound to that state. Each login, for example in another browser tab, keeps its own domain.
+2. When the callback is handled via `handle()`, the domain is read from the cookie for the callback's `state` and its signature is checked. If the cookie is missing or invalid, the `DomainResolver` is called again for the callback request. The issuer is always derived from that domain, never read from a cookie. The library creates a domain-specific API client for the code exchange and validates that the ID token's `iss` claim matches the expected issuer.
 3. The returned `Tokens` object includes `getDomain()` and `getIssuer()` for use in tenant-specific logic.
 
 ### Redirect URI requirements

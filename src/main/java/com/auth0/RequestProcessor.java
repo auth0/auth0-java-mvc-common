@@ -525,10 +525,9 @@ class RequestProcessor {
         String cookieState = TransientCookieStore.getState(request, response, cookiePath);
         String nonce = TransientCookieStore.getNonce(request, response, stateFromRequest, cookiePath);
         String codeVerifier = TransientCookieStore.getCodeVerifier(request, response, stateFromRequest, clientSecret, cookiePath);
-        // origin_domain is HMAC-signed and bound to this transaction's state. If the cookie was
-        // tampered with or replayed from a different transaction, this returns null.
-        String originDomain = stateFromRequest == null ? null
-                : TransientCookieStore.getSignedOriginDomain(request, response, stateFromRequest, clientSecret, cookiePath);
+        // origin_domain is keyed by and HMAC-signed with this transaction's state. If the cookie is missing,
+        // was tampered with or was replayed from a different transaction, this returns null.
+        String originDomain = TransientCookieStore.getSignedOriginDomain(request, response, stateFromRequest, clientSecret, cookiePath);
 
         assertNoError(request);
         assertValidState(stateFromRequest, cookieState);

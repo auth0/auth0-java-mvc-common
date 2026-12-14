@@ -45,6 +45,16 @@ class StorageUtils {
     }
 
     /**
+     * Constructs a transaction-keyed origin domain cookie name.
+     *
+     * @param state the state value for this transaction
+     * @return the cookie name in the form "com.auth0.origin_domain.{state}"
+     */
+    static String transactionOriginDomainKey(String state) {
+        return ORIGIN_DOMAIN_KEY + "." + state;
+    }
+
+    /**
      * Generates a new random string using {@link SecureRandom}.
      * The output can be used as State or Nonce values for API requests.
      *

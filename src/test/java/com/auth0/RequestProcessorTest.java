@@ -1456,7 +1456,7 @@ public class RequestProcessorTest {
         MockHttpServletRequest request = getRequest(params);
         request.setCookies(
                 new Cookie("com.auth0.state." + state, state),
-                new Cookie("com.auth0.origin_domain", signedDomain),
+                new Cookie("com.auth0.origin_domain." + state, signedDomain),
                 codeVerifierCookie(state, "verifier123")
         );
 
@@ -1519,7 +1519,7 @@ public class RequestProcessorTest {
         MockHttpServletRequest request = getRequest(params);
         request.setCookies(
                 new Cookie("com.auth0.state." + state, state),
-                new Cookie("com.auth0.origin_domain", signedDomain),
+                new Cookie("com.auth0.origin_domain." + state, signedDomain),
                 codeVerifierCookie(state, "verifier123")
         );
 
@@ -1779,7 +1779,7 @@ public class RequestProcessorTest {
                 new Cookie("com.auth0.state.1234", "1234"),
                 new Cookie("com.auth0.nonce.1234", "nonce"),
                 codeVerifierCookie("1234", "verifier123"),
-                new Cookie("com.auth0.origin_domain", SignedCookieUtils.sign(DOMAIN, "1234", CLIENT_SECRET)));
+                new Cookie("com.auth0.origin_domain.1234", SignedCookieUtils.sign(DOMAIN, "1234", CLIENT_SECRET)));
 
         InvalidRequestException e = assertThrows(InvalidRequestException.class,
                 () -> createDefaultRequestProcessor().process(request, response));
@@ -1788,7 +1788,7 @@ public class RequestProcessorTest {
         assertDeleted("com.auth0.state.1234");
         assertDeleted("com.auth0.nonce.1234");
         assertDeleted("com.auth0.code_verifier.1234");
-        assertDeleted("com.auth0.origin_domain");
+        assertDeleted("com.auth0.origin_domain.1234");
     }
 
     @Test
@@ -1803,6 +1803,27 @@ public class RequestProcessorTest {
                 () -> createDefaultRequestProcessor().process(request, response));
         assertThat(e.getCode(), is("a0.invalid_state"));
         assertDeleted("com.auth0.code_verifier.1234");
+    }
+
+    @Test
+    public void shouldNotDeleteCookiesOfAnotherLoginOnForgedCallback() {
+        // A login is in progress with state "real"; a forged callback arrives with a made-up state.
+        Map<String, Object> params = new HashMap<>();
+        params.put("code", "attacker-code");
+        params.put("state", "forged");
+        MockHttpServletRequest request = getRequest(params);
+        request.setCookies(
+                new Cookie("com.auth0.state.real", "real"),
+                codeVerifierCookie("real", "verifier123"),
+                new Cookie("com.auth0.origin_domain.real", SignedCookieUtils.sign("brand-a.auth0.com", "real", CLIENT_SECRET)));
+
+        InvalidRequestException e = assertThrows(InvalidRequestException.class,
+                () -> createDefaultRequestProcessor().process(request, response));
+
+        assertThat(e.getCode(), is("a0.invalid_state"));
+        assertThat(response.getCookie("com.auth0.state.real"), is(nullValue()));
+        assertThat(response.getCookie("com.auth0.code_verifier.real"), is(nullValue()));
+        assertThat(response.getCookie("com.auth0.origin_domain.real"), is(nullValue()));
     }
 
     @Test
