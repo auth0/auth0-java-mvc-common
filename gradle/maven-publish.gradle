@@ -20,6 +20,8 @@ tasks.withType(Javadoc).configureEach {
 javadoc {
     // Specify the Java version that the project will use
     options.addStringOption('-release', "8")
+    // Link servlet types to their API docs, matching the javax.servlet-api dependency version
+    options.links('https://javadoc.io/doc/javax.servlet/javax.servlet-api/3.1.0/')
 }
 artifacts {
     archives sourcesJar, javadocJar
