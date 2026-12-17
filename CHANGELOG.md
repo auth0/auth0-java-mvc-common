@@ -1,5 +1,23 @@
 # Change Log
 
+## [2.0.0-beta.3](https://github.com/auth0/auth0-java-mvc-common/tree/2.0.0-beta.3) (2026-12-17)
+[Full Changelog](https://github.com/auth0/auth0-java-mvc-common/compare/2.0.0-beta.2...2.0.0-beta.3)
+
+**Added**
+- **PKCE (S256) enabled by default** for every login whose `response_type` contains `code` (`code`, `code id_token`), including Pushed Authorization Requests. Always on, no configuration or opt-out. The code verifier is stored in a state-bound, HMAC-signed transient cookie (`com.auth0.code_verifier.{state}`); a missing or invalid verifier fails with `a0.missing_code_verifier` before the token endpoint is called. See the PKCE section in `EXAMPLES.md` and §10 of `MIGRATION_GUIDE.md`. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+
+**Changed**
+- The origin domain cookie is now one cookie per login: `com.auth0.origin_domain.{state}` replaces the shared `com.auth0.origin_domain`. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+- `AuthorizeUrl.withParameter(...)` now rejects `code_challenge` and `code_challenge_method`. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+- Logins in progress during an upgrade fail once (`a0.missing_code_verifier`, or `a0.api_error` during a rolling deploy); users just need to log in again. Apps that call `buildAuthorizeUrl(...)` but exchange the code themselves instead of using `handle(...)` will be rejected. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+
+**Fixed**
+- A callback with a valid `state` but no `code` now throws `InvalidRequestException` (`a0.missing_authorization_code`) instead of an `IllegalArgumentException` (HTTP 500). [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+- Transient cookies, including the `_`-prefixed legacy fallback cookie, now use the configured cookie path (`withCookiePath`) when set and deleted. Previously they could survive deletion or not be sent to the callback. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+- All of a login's transient cookies are now read and deleted on every callback exit path, including error callbacks and state mismatches. [\#277](https://github.com/auth0/auth0-java-mvc-common/pull/277) ([tanya732](https://github.com/tanya732))
+
+---
+
 ## [2.0.0-beta.2](https://github.com/auth0/auth0-java-mvc-common/tree/2.0.0-beta.2) (2026-07-31)
 [Full Changelog](https://github.com/auth0/auth0-java-mvc-common/compare/2.0.0-beta.1...2.0.0-beta.2)
 
