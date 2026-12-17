@@ -72,6 +72,9 @@ public class AuthenticationController {
         return new Builder(clientId, clientSecret).withDomainResolver(domainResolver);
     }
 
+    /**
+     * Builder to configure and create an {@link AuthenticationController}.
+     */
     public static class Builder {
         private static final String RESPONSE_TYPE_CODE = "code";
 
@@ -117,11 +120,11 @@ public class AuthenticationController {
 
         /**
          * Sets the Auth0 domain to use.
-         * Note: The `domainResolver` must be null when setting the `domain`.
+         * Note: The {@code domainResolver} must be null when setting the {@code domain}.
          *
          * @param domain the Auth0 domain to use, a non-null value.
          * @return this same builder instance.
-         * @throws IllegalStateException if `domainResolver` is already set.
+         * @throws IllegalStateException if {@code domainResolver} is already set.
          */
         public Builder withDomain(String domain) {
             if (this.domainResolver != null) {
@@ -134,11 +137,11 @@ public class AuthenticationController {
 
         /**
          * Sets the Auth0 domain resolver function to use.
-         * Note: The `domain` must be null when setting the `domainResolver`.
+         * Note: The {@code domain} must be null when setting the {@code domainResolver}.
          *
          * @param domainResolver the domain resolver function to use, a non-null value.
          * @return this same builder instance.
-         * @throws IllegalStateException if `domain` is already set.
+         * @throws IllegalStateException if {@code domain} is already set.
          */
         public Builder withDomainResolver(DomainResolver domainResolver) {
             if (this.domain != null) {
